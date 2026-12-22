@@ -18,6 +18,14 @@ input,select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--l
 .nav{position:fixed;bottom:0;left:0;right:0;z-index:10;background:#041a14f5;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:7px 2px calc(7px + env(safe-area-inset-bottom));backdrop-filter:blur(14px)}
 .nav button{background:none;border:0;color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 3px;min-width:45px}.nav button b{font-size:19px;font-weight:400}.nav button.active{color:var(--gold2)}
 .pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#1a4b3a;color:var(--gold2);font-size:11px}.small{font-size:12px;color:var(--muted)}.arabic{font-family:"Times New Roman",serif;font-size:29px;line-height:2;text-align:center;color:#fff2d1;direction:rtl;margin:12px 0}.translation{font-size:15px;line-height:1.8;color:#e2e9df;border-top:1px solid var(--line);padding-top:11px}
+.surah-reading{padding:8px 0 18px}
+.surah-arabic{font-family:"Times New Roman",serif;font-size:31px;line-height:2.25;text-align:justify;color:#fff2d1;direction:rtl;unicode-bidi:plaintext;padding:12px 2px 22px;border-bottom:1px solid #ffffff22}
+.ayah-mark{color:var(--gold);font-size:.68em;white-space:nowrap;padding:0 .12em}
+.meal-heading{color:var(--gold);margin:20px 0 10px;font-family:Georgia,serif}
+.surah-translation{font-size:17px;line-height:2;color:#e2e9df;text-align:left}
+.translation-verse{display:inline}
+.translation-verse sup{color:var(--gold);font-size:11px;margin:0 3px 0 7px}
+
 .surah{display:flex;align-items:center;gap:11px;padding:12px 2px;border-bottom:1px solid #ffffff12;cursor:pointer}.surah:last-child{border:0}.num{color:var(--gold);border:1px solid #9b7b3d;border-radius:10px;padding:7px 9px;font-size:12px}.sname{font-weight:650}.smeta{font-size:12px;color:var(--muted);margin-top:3px}
 .ayah{padding:12px 0;border-bottom:1px solid #ffffff12}.ayah:last-child{border:0}.ayah-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.ayah-head button{padding:7px 10px;font-size:12px}.counter{font:64px Georgia,serif;color:var(--gold2);text-align:center;margin:20px 0 8px}.tasbih-button{width:185px;height:185px;border-radius:50%;font-size:23px;display:block;margin:17px auto;box-shadow:0 0 0 10px #d9b45b18,0 12px 35px #0006}
 .prayer-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.prayer{background:#0a2b21;padding:13px;border:1px solid var(--line);border-radius:13px}.prayer strong{display:block;color:var(--gold2);margin-bottom:5px}
@@ -79,7 +87,9 @@ function renderReader(data){
  document.getElementById('audioProgress').style.width='0%';
  player.ontimeupdate=()=>{if(player.duration)document.getElementById('audioProgress').style.width=(player.currentTime/player.duration*100)+'%'};
  player.onended=()=>{if(isPlayingAll){playbackIndex++;if(playbackIndex<playbackList.length)playCurrentAyah();else{isPlayingAll=false;document.getElementById('playerStatus').textContent='Sure tamamlandı. Allah kabul etsin.';document.getElementById('audioProgress').style.width='100%'}}};
- document.getElementById('ayahs').innerHTML=data.ar.ayahs.map((a,i)=>{let tr=data.tr?.ayahs?.[i]?.text||'Meal bulunamadı.';let src=data.audio?.ayahs?.[i]?.audio;return `<div class="ayah"><div class="ayah-head"><span class="small">${a.numberInSurah}. Ayet</span>${src?`<button class="btn ghost" onclick="playAyah(${i})">▶ Dinle</button>`:''}</div><div class="arabic">${a.text} ۞</div><div class="translation">${tr}</div></div>`}).join('')
+ const arabicText=data.ar.ayahs.map((a,i)=>`${a.text}<span class="ayah-mark">۞</span>`).join(' ');
+ const translatedText=(data.tr?.ayahs||[]).map((a,i)=>`<span class="translation-verse"><sup>${i+1}</sup> ${a.text}</span>`).join(' ');
+ document.getElementById('ayahs').innerHTML=`<article class="surah-reading"><div class="surah-arabic" lang="ar" dir="rtl">${arabicText}</div><h3 class="meal-heading">Türkçe meali</h3><div class="surah-translation">${translatedText||'Bu sure için Türkçe meal bulunamadı.'}</div></article>`;
 }
 function playCurrentAyah(){const player=document.getElementById('fullSurahAudio');if(!playbackList[playbackIndex])return;player.src=playbackList[playbackIndex];player.play().then(()=>{document.getElementById('playerStatus').textContent='Dinleniyor: '+(playbackIndex+1)+' / '+playbackList.length+' ayet'}).catch(()=>{document.getElementById('playerStatus').textContent='Ses başlatılamadı. Oynat düğmesine tekrar dokun.'})}
 function playFullSurah(){if(!playbackList.length){document.getElementById('playerStatus').textContent='Ses kaydı bulunamadı; internet bağlantını kontrol et.';return}isPlayingAll=true;if(playbackIndex>=playbackList.length)playbackIndex=0;playCurrentAyah()}
