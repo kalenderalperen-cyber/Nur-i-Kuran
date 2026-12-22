@@ -1,0 +1,17 @@
+{
+  "name": "Nur-i Kur'an",
+  "short_name": "Nur-i Kur'an",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#061f19",
+  "theme_color": "#073b2d",
+  "description": "Kur'an, meal, sesli tilavet, tesbih ve dualar",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
