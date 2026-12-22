@@ -72,7 +72,7 @@ async function putAudio(key,blob){let d=await db();return new Promise((res,rej)=
 async function getAudio(key){try{let d=await db();return await new Promise((res,rej)=>{let r=d.transaction('audio').objectStore('audio').get(key);r.onsuccess=()=>res(r.result?.blob||null);r.onerror=()=>rej(r.error)})}catch{return null}}
 async function saveAudioMeta(surah,reciter,urls){let d=await db();return new Promise((res,rej)=>{let r=d.transaction('audio','readwrite').objectStore('audio').put({key:audioKey(surah,reciter,'meta'),urls});r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
 async function getAudioMeta(surah,reciter){try{let d=await db();return await new Promise((res,rej)=>{let r=d.transaction('audio').objectStore('audio').get(audioKey(surah,reciter,'meta'));r.onsuccess=()=>res(r.result?.urls||null);r.onerror=()=>rej(r.error)})}catch{return null}}
-async function countAudio(surah,reciter){try{let d=await db();return await new Promise(res=>{let r=d.transaction('audio').objectStore('audio').getAllKeys();r.onsuccess=()=>res(r.result.filter(k=>k.startsWith(surah+'|'+reciter+'|')).length);r.onerror=()=>res(0)})}catch{return 0}}
+async function countAudio(surah,reciter){try{let d=await db();return await new Promise(res=>{let r=d.transaction('audio').objectStore('audio').getAllKeys();r.onsuccess=()=>res(r.result.filter(k=>k.startsWith(surah+'|'+reciter+'|')&&!k.endsWith('|meta')).length);r.onerror=()=>res(0)})}catch{return 0}}
 async function updateAudioStatus(){if(!currentSurah)return;let n=await countAudio(currentSurah.ar.number,selectedReciter);let e=document.getElementById('audioDownloadStatus');if(e)e.textContent=n?`Bu hafızın ${n} ayeti cihazına kayıtlı.`:'Ses henüz çevrimdışı kaydedilmedi.'}
 
 async function getSaved(id){try{let d=await db();return await new Promise((res,rej)=>{let r=d.transaction('surahs').objectStore('surahs').get(id);r.onsuccess=()=>res(r.result?.data||null);r.onerror=()=>rej(r.error)})}catch{return null}}
@@ -108,7 +108,51 @@ function pauseFullSurah(){const a=document.getElementById('fullSurahAudio');a.pa
 function resumeFullSurah(){const a=document.getElementById('fullSurahAudio');if(!playbackList.length){document.getElementById('playerStatus').textContent='Önce bir sure aç.';return}if(!a.src){isPlayingAll=true;playCurrentAyah();return}a.play().then(()=>{document.getElementById('playerStatus').textContent=(isPlayingAll?'Dinleniyor: ':'Ayet '+(playbackIndex+1)+' dinleniyor.')+(isPlayingAll?' '+(playbackIndex+1)+' / '+playbackList.length:'')}).catch(()=>{document.getElementById('playerStatus').textContent='Devam etmek için tekrar dokun.'})}
 function stopFullSurah(){const a=document.getElementById('fullSurahAudio');a.pause();a.currentTime=0;isPlayingAll=false;playbackIndex=0;ayahPlayCount=0;document.getElementById('playerStatus').textContent='Durduruldu.';document.getElementById('audioProgress').style.width='0%'}
 function playAyah(index){if(!playbackList[index])return;playbackIndex=index;isPlayingAll=false;ayahPlayCount=0;const a=document.getElementById('fullSurahAudio');a.src=playbackList[index];a.play().then(()=>{document.getElementById('playerStatus').textContent='Ayet '+(index+1)+' dinleniyor.'}).catch(()=>{document.getElementById('playerStatus').textContent='Ses başlatılamadı. Tekrar dene.'})}
-async function downloadSurahAudio(){if(!currentSurah)return;const btn=document.getElementById('downloadAudioBtn'),status=document.getElementById('audioDownloadStatus'),bar=document.getElementById('audioDownloadProgress');btn.disabled=true;bar.style.width='0%';try{let urls=playbackList;if(!urls.length||!navigator.onLine)throw Error('offline');await saveAudioMeta(currentSurah.ar.number,selectedReciter,urls);let saved=0;for(let i=0;i<urls.length;i++){const key=audioKey(currentSurah.ar.number,selectedReciter,i+1);if(await getAudio(key)){saved++;continue}const response=await fetch(urls[i]);if(!response.ok)throw Error('download');const blob=await response.blob();if(!blob.type.startsWith('audio/')&&blob.size<1000)throw Error('invalid');await putAudio(key,blob);saved++;bar.style.width=(saved/urls.length*100)+'%';status.textContent='İndiriliyor: '+saved+' / '+urls.length+' ayet';}status.textContent='Tamamlandı! '+saved+' ayet çevrimdışı dinlemeye hazır.';await updateAudioStatus()}catch(e){status.textContent='İndirme tamamlanamadı. İnternet bağlantını ve cihaz depolama alanını kontrol et.'}finally{btn.disabled=false}}
+async function downloadSurahAudio(){
+ if(!currentSurah)return;
+ const btn=document.getElementById('downloadAudioBtn'),status=document.getElementById('audioDownloadStatus'),bar=document.getElementById('audioDownloadProgress');
+ btn.disabled=true;bar.style.width='0%';
+ try{
+  if(!navigator.onLine)throw new Error('İndirme için internet bağlantısı gerekli.');
+  if(!playbackList.length)throw new Error('Önce sure sesinin yüklenmesini bekle.');
+  if(navigator.storage?.estimate){const q=await navigator.storage.estimate();if(q.quota&&q.usage&&q.quota-q.usage<8*1024*1024)throw new Error('Cihazda yeterli boş alan görünmüyor.');}
+  if(navigator.storage?.persist)await navigator.storage.persist();
+  const urls=playbackList.slice();
+  await saveAudioMeta(currentSurah.ar.number,selectedReciter,urls);
+  let saved=0,total=urls.length;
+  for(let i=0;i<total;i++){
+   const key=audioKey(currentSurah.ar.number,selectedReciter,i+1);
+   if(await getAudio(key)){saved++;bar.style.width=(saved/total*100)+'%';continue;}
+   status.textContent='İndiriliyor: '+(i+1)+' / '+total+' ayet';
+   let response=null,lastError=null;
+   const candidates=[urls[i]];
+   try{
+    const u=new URL(urls[i]);
+    if(u.hostname!=='cdn.islamic.network')candidates.push('https://cdn.islamic.network'+u.pathname);
+   }catch{}
+   for(const url of candidates){
+    try{
+     response=await fetch(url,{mode:'cors',cache:'force-cache'});
+     if(!response.ok)throw new Error('Sunucu HTTP '+response.status);
+     if(response.type==='opaque')throw new Error('Sunucu indirmeye tarayıcı izni vermedi (CORS).');
+     break;
+    }catch(e){lastError=e;response=null;}
+   }
+   if(!response)throw lastError||new Error('Ses dosyasına erişilemedi.');
+   const blob=await response.blob();
+   if(!blob.size)throw new Error('Sunucu boş ses dosyası gönderdi.');
+   await putAudio(key,blob);
+   saved++;bar.style.width=(saved/total*100)+'%';
+   status.textContent='İndiriliyor: '+saved+' / '+total+' ayet';
+  }
+  status.textContent='Tamamlandı! '+saved+' ayet bu telefona kaydedildi. İnterneti kapatıp deneyebilirsin.';
+  await updateAudioStatus();
+ }catch(e){
+  const msg=(e&&e.message)||'Bilinmeyen hata';
+  status.textContent='İndirme durdu: '+msg;
+  console.error('Nur-i Quran audio download:',e);
+ }finally{btn.disabled=false;}
+}
 function setAyahRepeat(){ayahRepeat=document.getElementById('repeatSelect').value;ayahPlayCount=0;document.getElementById('playerStatus').textContent=ayahRepeat==='1'?'Ayet tekrarı kapalı.':(ayahRepeat==='infinite'?'Her ayet sınırsız tekrarlanacak.':'Her ayet '+ayahRepeat+' kez okunacak.')}
 async function changeReciter(){if(!currentSurah)return;const player=document.getElementById('fullSurahAudio');const wasPlaying=!player.paused;const oldIndex=playbackIndex;const oldTime=player.currentTime;const wasFull=isPlayingAll;player.pause();selectedReciter=document.getElementById('reciterSelect').value;localStorage.setItem('quranReciter',selectedReciter);document.getElementById('playerStatus').textContent='Yeni tilavet yükleniyor…';try{let urls;if(navigator.onLine){const res=await fetch(API+'/surah/'+currentSurah.ar.number+'/'+selectedReciter).then(r=>r.json());if(res.code!==200)throw Error('audio');urls=(res.data.ayahs||[]).map(x=>x.audio).filter(Boolean)}else{urls=await getAudioMeta(currentSurah.ar.number,selectedReciter);if(!urls)throw Error('offline audio missing')}playbackList=urls;updateAudioStatus();playbackIndex=Math.min(oldIndex,Math.max(0,playbackList.length-1));ayahPlayCount=0;isPlayingAll=wasFull;if(wasPlaying&&playbackList.length){playCurrentAyah()}else{player.removeAttribute('src');player.load();document.getElementById('playerStatus').textContent='Tilavet değiştirildi. '+playbackList.length+' ayet hazır.'}}catch(e){document.getElementById('playerStatus').textContent='Bu hafızın kaydı yüklenemedi. İnternet bağlantını kontrol et.'}}
 function backToSurahs(){document.getElementById('reader').classList.add('hidden');document.getElementById('surahList').classList.remove('hidden')}
