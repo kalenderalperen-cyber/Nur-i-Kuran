@@ -2,7 +2,7 @@
 
 Bu prototip iPhone/Android tarayıcılarında çalışan, ana ekrana eklenebilir bir PWA'dır.
 
-## V2 yenilikleri
+## V3 yenilikleri\n- Sureyi baştan sona ayetleri sırayla çalan oynatıcı.\n- Duraklatma, durdurma, ayet bazında dinleme ve ilerleme göstergesi.\n\n## V2 yenilikleri
 - Sure başına ayet sesini oynatma kontrolleri.
 - IndexedDB ile sure metni + Türkçe mealini cihazda saklama.
 - 114 sureyi topluca çevrimdışı okumak için indirme akışı ve ilerleme göstergesi.
@@ -22,3 +22,4 @@ HTTPS üzerinde yayınlayın. Yerel deneme için proje klasöründe `python -m h
 - Kur'an metni, meal ve ses AlQuran Cloud API'den alınır. API edition erişimi, metin ve meal eşleşmesi yayın öncesi uzman kaynakla doğrulanmalıdır.
 - Namaz vakitleri method 13 ile hesaplanır; resmî kullanımda Diyanet'in yerel takvimiyle tarih/tam saat kontrolü yapılmalıdır.
 - Hadis metinleri yayımdan önce yetkin hadis kaynaklarıyla karşılaştırılmalıdır.
+\nV3 sesli sure oynatma, ayet seslerini sırayla API'den çalar; çevrimdışı ses indirme henüz bu sürümde yoktur.\n
